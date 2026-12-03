@@ -106,7 +106,13 @@ export MAIL_SMTP_STARTTLS='true'
 
 SMTP username/password are optional for servers that do not require authentication. If `MAIL_SMTP_HOST` is not set, notifications remain queued in MySQL until SMTP is configured. The application retries failed deliveries; each event is recorded with a unique key to prevent routine duplicate sends.
 
-For an existing database, back it up first. Apply migration 001 only if it has not already been applied, then apply migration 002 to snapshot renter details and remove member accounts (do not rerun the fresh-install script, which recreates its tables):
+For an existing database, back it up first. The dashboard error `Unknown column 'fine_amount' in 'field list'` means the application is connected to a database that has not had migration 001 applied. Confirm whether the column exists:
+
+```sql
+SHOW COLUMNS FROM rentals LIKE 'fine_amount';
+```
+
+If no row is returned, back up the database and apply migration 001 if it is still pending. It adds `fine_amount` and creates the rental notification table. Apply migration 002 afterward only if it is also still pending; it snapshots renter details and removes member accounts. Do not rerun the fresh-install script against an existing database because it drops and recreates its tables. Run pending migrations in order:
 
 ```bash
 mysql -u root -p library_management_system < database/migrations/001_rental_fines_notifications.sql
@@ -215,3 +221,7 @@ set +a
 export DB_PASSWORD="${DB_PASSWORD:-$MYSQL_ROOT_PASSWORD}"
 export DB_USER="${DB_USER:-root}"
 export DB_URL="jdbc:mysql://localhost:3306/library_management_system?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
+
+~/servers/apache-tomcat-9.0.115/bin/shutdown.sh
+
+~/servers/apache-tomcat-9.0.115/bin/startup.sh
